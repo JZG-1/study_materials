@@ -101,6 +101,16 @@ def render_blocks(lines):
             out.append(figure_html(mimg.group(2), mimg.group(1)))
             i += 1
             continue
+        if s.startswith("```"):
+            lang = s.strip("`").strip()
+            i += 1
+            buf = []
+            while i < n and not lines[i].strip().startswith("```"):
+                buf.append(lines[i].rstrip())
+                i += 1
+            i += 1
+            out.append('<pre class="code">%s</pre>' % html.escape("\n".join(buf)))
+            continue
         if s.startswith("$$"):
             buf = []
             if s == "$$":
@@ -287,6 +297,10 @@ th { background:#e8f0f8; }
 .fig { margin: 14px 0; text-align: center; break-inside: avoid; page-break-inside: avoid; }
 .fig img { max-width: 100%; height: auto; border: 1px solid #dbe3ec; border-radius: 4px; }
 .fig .cap { font-size: 17px; color: #5b6b7c; margin-top: 5px; line-height: 1.35; }
+pre.code { background:#f2f6fb; border-left:5px solid #9fb6cd; padding: 9px 12px; margin: 12px 0;
+  font-family: Consolas, "Microsoft YaHei", monospace; font-size: 15.5px; line-height: 1.6;
+  white-space: pre-wrap; word-break: break-word; break-inside: avoid; page-break-inside: avoid;
+  color:#243040; }
 .blk mjx-container { max-width: 100% !important; }
 .blk svg, mjx-container svg { max-width: 100% !important; height: auto !important; }
 td mjx-container, th mjx-container, li mjx-container, p mjx-container { max-width: 100% !important; }
