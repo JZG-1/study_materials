@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import html
+import base64
 import argparse
 import subprocess
 
@@ -28,6 +29,23 @@ MATHJAX_TMP = os.path.join(os.environ.get("TEMP", "."), "mj.js")
 MATHJAX_URL = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"
 
 PAGE_W, PAGE_H = 720, 1280
+
+BASE_DIR = "."
+
+IMG_MIME = {"png": "png", "jpg": "jpeg", "jpeg": "jpeg", "gif": "gif", "svg": "svg+xml"}
+
+
+def figure_html(src, alt):
+    """把 ![alt](path) 变成内嵌 base64 的 <img>，避免 Chrome 读取本地文件受限。"""
+    path = src if os.path.isabs(src) else os.path.join(BASE_DIR, src)
+    cap = '<div class="cap">%s</div>' % inline(alt) if alt else ""
+    if os.path.exists(path):
+        ext = os.path.splitext(path)[1].lower().lstrip(".")
+        mime = IMG_MIME.get(ext, "png")
+        data = base64.b64encode(open(path, "rb").read()).decode("ascii")
+        return '<div class="fig"><img src="data:image/%s;base64,%s">%s</div>' % (mime, data, cap)
+    print("  [warn] 图片缺失:", path)
+    return '<div class="fig"><p class="cap">[图片缺失：%s]</p></div>' % html.escape(src)
 
 
 def mathjax_source():
@@ -53,6 +71,7 @@ def inline(text):
     text = re.sub(r"`([^`]+)`", lambda m: keep("<code>" + html.escape(m.group(1)) + "</code>"), text)
     text = html.escape(text, quote=False)
     text = text.replace("&lt;br&gt;", "<br>")
+    text = re.sub(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", r'<span class="lnk">\1</span>', text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<![\*\w])\*([^\*\n]+?)\*(?!\*)", r"<em>\1</em>", text)
     for i, s in enumerate(stash):
@@ -75,6 +94,11 @@ def render_blocks(lines):
         line = lines[i]
         s = line.strip()
         if not s:
+            i += 1
+            continue
+        mimg = re.match(r"^!\[([^\]]*)\]\(([^)\s]+)\)\s*$", s)
+        if mimg:
+            out.append(figure_html(mimg.group(2), mimg.group(1)))
             i += 1
             continue
         if s.startswith("$$"):
@@ -176,6 +200,8 @@ def render_block(lines):
 
 
 def build(md_path):
+    global BASE_DIR
+    BASE_DIR = os.path.dirname(os.path.abspath(md_path))
     text = open(md_path, encoding="utf-8-sig").read()
     text = re.sub(r"(?m)^-{3,}\s*$", "", text)
     chunks = re.split(r"(?m)^##\s+", text)
@@ -247,6 +273,9 @@ li { margin: 5px 0; }
 strong { color:#b3261e; }
 em { color:#0f2b46; font-style: normal; border-bottom:1px dotted #999; }
 code { font-family: Consolas,monospace; background:#eef2f7; padding:0 4px; border-radius:3px; font-size: 20px; }
+.lnk { color:#1d5c96; border-bottom:1px dashed #1d5c96; }
+.cover code { background: rgba(255,255,255,.18); color:#e8f0f8; }
+.cover .lnk { color:#9ecbff; border-bottom:1px dashed #9ecbff; }
 blockquote { margin: 12px 0; padding: 10px 14px; background:#fff7e6; border-left:6px solid #f0a500;
   break-inside: avoid; page-break-inside: avoid; }
 .tbl { margin: 10px 0; break-inside: avoid; page-break-inside: avoid; }
@@ -255,6 +284,9 @@ th, td { border: 1px solid #b9c6d4; padding: 4px 6px; text-align: left; vertical
 th { background:#e8f0f8; }
 .blk { margin: 12px 0; text-align:center; break-inside: avoid; page-break-inside: avoid;
   max-width: 620px; overflow: hidden; }
+.fig { margin: 14px 0; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.fig img { max-width: 100%; height: auto; border: 1px solid #dbe3ec; border-radius: 4px; }
+.fig .cap { font-size: 17px; color: #5b6b7c; margin-top: 5px; line-height: 1.35; }
 .blk mjx-container { max-width: 100% !important; }
 .blk svg, mjx-container svg { max-width: 100% !important; height: auto !important; }
 td mjx-container, th mjx-container, li mjx-container, p mjx-container { max-width: 100% !important; }
