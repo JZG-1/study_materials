@@ -14,6 +14,7 @@ import html
 import base64
 import argparse
 import subprocess
+import urllib.parse
 
 CHROME_CANDIDATES = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -348,10 +349,12 @@ def main():
 
     if args.html:
         return
-    out_pdf = args.out or (base + ".pdf")
+    out_pdf = os.path.abspath(args.out or (base + ".pdf"))
+    page_uri = os.path.abspath(out_html).replace("\\", "/")
+    page_uri = "file:///" + urllib.parse.quote(page_uri, safe="/:")
     cmd = [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
            "--virtual-time-budget=60000", "--no-pdf-header-footer",
-           "--print-to-pdf=" + out_pdf, "file:///" + out_html.replace("\\", "/")]
+           "--print-to-pdf=" + out_pdf, page_uri]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     ok = os.path.exists(out_pdf)
     print("PDF:", out_pdf, "ok" if ok else "FAILED")
